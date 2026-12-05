@@ -1,0 +1,2 @@
+# Shopsphere
+Shop management platform 
