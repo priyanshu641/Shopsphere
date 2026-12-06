@@ -77,7 +77,28 @@ async function loadProducts(){let s=currentShop();if(!s)return;let {data,error}=
 async function addProduct(e){e.preventDefault();let s=currentShop();if(!s)return;let {error}=await db.from("products").insert({shop_id:s.id,name:$("pname").value.trim(),price:Number($("price").value),image_url:$("pimage").value.trim(),description:$("pdesc").value.trim()});if(error)toast(error.message);else{e.target.reset();toast("Item added");loadProducts()}}
 async function loadOffers(){let s=currentShop();if(!s)return;let {data,error}=await db.from("offers").select("*").eq("shop_id",s.id).order("created_at",{ascending:false});if(error){$("offerRows").textContent=error.message;return}$("offerRows").innerHTML=(data||[]).map(o=>`<div class="product"><b>${esc(o.title)}</b><p>${esc(o.discount_text||"")}</p><p class="small">${esc(o.description||"")}</p><p class="small muted">${o.valid_until?"Valid until "+esc(o.valid_until):"No end date"}</p><button class="danger" data-odel="${o.id}">Delete</button></div>`).join("")||'<p class="empty">No offers added yet.</p>';$("offerRows").querySelectorAll("[data-odel]").forEach(b=>b.onclick=async()=>{if(!confirm("Delete this offer?"))return;let {error}=await db.from("offers").delete().eq("id",b.dataset.odel);if(error)toast(error.message);else loadOffers()})}
 async function addOffer(e){e.preventDefault();let s=currentShop();if(!s)return;let {error}=await db.from("offers").insert({shop_id:s.id,title:$("otitle").value.trim(),discount_text:$("odiscount").value.trim(),description:$("odesc").value.trim(),valid_until:$("oend").value||null,active:true});if(error)toast(error.message);else{e.target.reset();toast("Offer added");loadOffers()}}
-function makeQr(){let s=currentShop();if(!s)return;let box=$("qrbox");if(!box)return;box.innerHTML="";new QRCode(box,{text:shopLink(s.slug),width:190,height:190,correctLevel:QRCode.CorrectLevel.H});qrShop=s}
+   function makeQr(){
+  let s = currentShop();
+  if(!s) return;
+
+  let box = $("qrbox");
+  if(!box) return;
+
+  box.innerHTML = "";
+  box.style.background = "#ffffff";
+  box.style.padding = "15px";
+  box.style.display = "inline-block";
+
+  new QRCode(box, {
+    text: shopLink(s.slug),
+    width: 500,
+    height: 500,
+    correctLevel: QRCode.CorrectLevel.H
+  });
+
+  qrShop = s;
+     }
+
 function downloadQr(){let box=$("qrbox"),img=box?.querySelector("img"),canvas=box?.querySelector("canvas"),src=img?.src||canvas?.toDataURL("image/png");if(!src)return toast("Generate QR first");let a=document.createElement("a");a.href=src;a.download=(qrShop?.slug||currentShop()?.slug||"shop")+"-qr.png";a.click()}
 async function renderStore(slug){let v=$("storeView");v.innerHTML='<div class="empty">Loading storefront…</div>';try{if(!db)db=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);let {data:s,error}=await db.from("shops").select("*").eq("slug",slug).eq("published",true).eq("status","active").single();if(error)throw error;let [pr,of]=await Promise.all([db.from("products").select("*").eq("shop_id",s.id).eq("active",true).order("sort_order"),db.from("offers").select("*").eq("shop_id",s.id).eq("active",true).order("created_at",{ascending:false})]);if(pr.error)throw pr.error;if(of.error)throw of.error;let pay=s.upi_id?`upi://pay?pa=${encodeURIComponent(s.upi_id)}&pn=${encodeURIComponent(s.name)}`:"";v.innerHTML=`<a href="${esc(base())}">← ShopSphere</a><div class="storehead" style="background:linear-gradient(120deg,${esc(s.theme_color||"#252c52")},#5146a5)">${s.logo_url?`<img src="${esc(s.logo_url)}" alt="Shop logo" style="max-width:100px;max-height:85px;object-fit:contain">`:""}<h1>${esc(s.name)}</h1><p>${esc(s.description||"Welcome to our shop")}</p><div>${esc(s.category||"")}${s.address?" · "+esc(s.address):""}</div>${s.phone?`<p>Contact: <a style="color:white" href="tel:${esc(s.phone)}">${esc(s.phone)}</a> · <a style="color:white" href="https://wa.me/${esc(s.phone.replace(/\\D/g,""))}">WhatsApp</a></p>`:""}${s.opening_hours?`<p>Hours: ${esc(s.opening_hours)}</p>`:""}</div>${of.data?.length?`<h2>Offers</h2><div class="shopgrid">${of.data.map(o=>`<div class="product"><b>${esc(o.title)}</b><p>${esc(o.discount_text||"")}</p><p>${esc(o.description||"")}</p>${o.valid_until?`<small>Valid until ${esc(o.valid_until)}</small>`:""}</div>`).join("")}</div>`:""}<h2>Products / Menu</h2><div class="productlist">${(pr.data||[]).map(p=>`<div class="product">${p.image_url?`<img src="${esc(p.image_url)}" alt="" style="width:100%;height:145px;object-fit:cover;border-radius:9px">`:""}<h3>${esc(p.name)}</h3><p class="muted">${esc(p.description||"")}</p><div class="price">${money(p.price)}</div></div>`).join("")||'<p class="empty">Items coming soon.</p>'}</div>${s.upi_id?`<div class="panel"><h2>Pay shop directly</h2>${s.upi_qr_url?`<img src="${esc(s.upi_qr_url)}" alt="UPI QR" style="max-width:200px">`:""}<p>UPI ID: <b>${esc(s.upi_id)}</b></p><a href="${esc(pay)}"><button>Open UPI app</button></a><p class="small muted">Payment goes directly to the shopkeeper. ShopSphere does not collect or verify payments.</p></div>`:""}<footer class="muted">Powered by ShopSphere</footer>`}catch(e){v.innerHTML=`<div class="panel empty"><h2>Shop unavailable</h2><p>${esc(e.message)}</p><a href="${esc(base())}">Back</a></div>`}}
 init();
